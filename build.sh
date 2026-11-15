@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 
 NAME=Lumen
 BUNDLE_ID=com.lumen.screensaver
-VERSION=1.0
+VERSION=1.1
 BUILD=build
 ARCH=$(uname -m)
 FLAGS=(-swift-version 5 -O -target "$ARCH-apple-macos26.0" -module-name "$NAME")
