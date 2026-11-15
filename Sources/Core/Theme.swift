@@ -42,6 +42,7 @@ enum ThemeLibrary {
         Theme(id: "dunes", name: "Dunes", scene: "dunes", layout: .poster),
         Theme(id: "prism", name: "Prism", scene: "prism", layout: .panelThin),
         Theme(id: "mercury", name: "Mercury", scene: "chrome", layout: .tiles),
+        Theme(id: "contours", name: "Contours", scene: "isolines", layout: .panelBold),
     ]
 
     static func theme(id: String) -> Theme { all.first { $0.id == id } ?? all[0] }

@@ -3,10 +3,10 @@
 A clock screen saver for macOS. Each theme pairs a slow, grainy gradient artwork with its own
 typography, and sets the time on the system's Liquid Glass.
 
-![The twelve artworks](docs/artworks.png)
+![The artworks](docs/artworks.png)
 
-*The twelve artworks, without the clock. Top row: Meridian, Atelier, Spectra, Drift. Middle: Marble,
-Furnace, Press, Cobalt. Bottom: Dusk, Dunes, Prism, Mercury.*
+*The artworks, without the clock. Top row: Meridian, Atelier, Spectra, Drift. Middle: Marble,
+Furnace, Press, Cobalt. Third: Dusk, Dunes, Prism, Mercury. Last: Contours.*
 
 ## Requirements
 
@@ -46,6 +46,7 @@ panel.
 | Dunes | Layered waves | Thin time, top left |
 | Prism | Glass ribbons | Light numerals on a glass panel |
 | Mercury | Liquid metal | Two glass tiles |
+| Contours | Fine contour lines on black | Bold numerals on a glass panel |
 
 Every theme has three or four colourways.
 

@@ -1,0 +1,41 @@
+// name: Isolines
+// blurb: Fine contour lines drifting over a dark field
+// order: 19
+// grain: 0.12
+// colorway: Ink, 000000, FFFFFF, 1A1A1A, FFFFFF, FFFFFF, dark
+// colorway: Midnight, 050A24, AFC4FF, 13205C, FFFFFF, FFFFFF, dark
+// colorway: Ember, 120403, FFB38A, 4A120A, FFFFFF, FFFFFF, dark
+// colorway: Paper, F1ECE2, 1B1A18, DDD5C6, 000000, 1B1A18, light
+
+// Noise with quintic interpolation: smooth second derivative, so contour lines have no kinks.
+static float isolines_noise(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = hash21(i), b = hash21(i + float2(1, 0)), c = hash21(i + float2(0, 1)), d = hash21(i + float2(1, 1));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+static float isolines_height(float2 p, float t, float seed) {
+    float2 q = p + float2(seed * 17.0, seed * 5.0);
+    float h = isolines_noise(q * 1.25 + float2(t * 0.011, -t * 0.007));
+    h += 0.50 * isolines_noise(q * 2.3 + float2(-t * 0.009, t * 0.012) + 7.3);
+    h += 0.16 * isolines_noise(q * 4.6 + float2(t * 0.006, t * 0.004) + 19.1);
+    return h / 1.66;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float levels = 9.0 + u.intensity * 9.0;
+    float h = isolines_height(p, t, u.seed) * levels;
+    // Distance to the nearest contour, in pixels.
+    float w = max(fwidth(h), 1e-5);
+    float d = abs(fract(h) - 0.5) / w;
+    float px = u.resolution.y / 900.0;                 // keep the stroke weight steady across sizes
+    float line = 1.0 - smoothstep(0.55 * px, 0.55 * px + 1.0, d);
+    // Where contours bunch up closer than a few pixels, fade them instead of letting them alias.
+    line *= smoothstep(0.42, 0.16, w);
+
+    // A whisper of relief in the field between the lines.
+    float relief = smoothstep(0.25, 0.85, fract(h * (1.0 / levels) * 2.0 + 0.2));
+    float3 col = mix(u.colorA.rgb, u.colorC.rgb, relief * 0.22);
+    return mix(col, u.colorB.rgb, line * 0.92);
+}

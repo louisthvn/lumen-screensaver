@@ -198,7 +198,7 @@ private struct Composition: View {
 
     private var panelBold: some View {
         ZStack {
-            corners(tl: r.numeric, bl: s.city, br: r.ampm.isEmpty ? nil : r.ampm)
+            corners(tl: r.numeric, tr: r.ampm.isEmpty ? nil : r.ampm, bl: s.city, br: r.weekday)
             HStack(alignment: .firstTextBaseline, spacing: u * 1.2) {
                 digits("\(r.hh):\(r.mm)", sys(u * 18, .bold, design: .rounded))
                 if s.showSeconds { digits(r.ss, sys(u * 5, .bold, design: .rounded)).opacity(0.7) }
