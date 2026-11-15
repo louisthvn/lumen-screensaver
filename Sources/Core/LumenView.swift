@@ -99,7 +99,7 @@ final class LumenView: NSView {
         st.city = settings.resolvedCity
         st.scale = CGFloat(settings.clockScale)
         st.glass = settings.glass
-        st.drift = settings.burnInDrift && !isPreview
+        st.burnIn = isPreview ? .off : settings.burnIn
         if st != model.state || st.ink != model.state.ink { model.state = st }
         if changed { onThemeChange?(theme) }
     }

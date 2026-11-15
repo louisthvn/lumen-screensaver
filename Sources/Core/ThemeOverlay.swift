@@ -11,7 +11,7 @@ struct OverlayState: Equatable {
     var city = ""
     var scale: CGFloat = 1
     var glass: Settings.GlassStyle = .regular
-    var drift = true
+    var burnIn: Settings.BurnIn = .standard
 }
 
 final class OverlayModel: ObservableObject {
@@ -54,6 +54,45 @@ private struct Reading {
     }
 }
 
+/// Burn-in protection: where the composition sits, and how big it is, at a given moment.
+/// The composition is laid out in a frame inset by `reach`, so it can move without leaving the screen.
+private struct Motion {
+    var dx: CGFloat = 0
+    var dy: CGFloat = 0
+    var scale: CGFloat = 1
+    var opacity: Double = 1
+    var reach: CGFloat = 0
+
+    init(level: Settings.BurnIn, t: TimeInterval, u: CGFloat) {
+        switch level {
+        case .off:
+            break
+        case .standard:
+            let amp = u * 1.4
+            reach = amp
+            dx = CGFloat(sin(t / 53)) * amp
+            dy = CGFloat(cos(t / 71)) * amp
+        case .strong:
+            // Continuous wide drift…
+            let amp = u * 3.2
+            // …plus a new resting spot every two minutes, so strokes never share a centre for long.
+            let jump = u * 4.0
+            let slot = (t / 120).rounded(.down)
+            func rnd(_ k: Double) -> CGFloat {
+                let v = sin(slot * 12.9898 + k * 78.233) * 43758.5453
+                return CGFloat((v - v.rounded(.down)) * 2 - 1)
+            }
+            reach = amp + jump
+            dx = CGFloat(sin(t / 41)) * amp + rnd(1) * jump
+            dy = CGFloat(cos(t / 57)) * amp + rnd(2) * jump
+            // …a slow change of size, so edges move as well as centres…
+            scale = 1 + 0.045 * CGFloat(sin(t / 97))
+            // …and slightly dimmer type, since wear scales with brightness.
+            opacity = 0.88
+        }
+    }
+}
+
 struct ThemeOverlay: View {
     @ObservedObject var model: OverlayModel
 
@@ -64,12 +103,14 @@ struct ThemeOverlay: View {
                 let u = min(geo.size.width, geo.size.height * 1.7) / 100 * s.scale
                 let r = Reading(ctx.date, use24h: s.use24h)
                 let t = ctx.date.timeIntervalSinceReferenceDate
-                let dx = s.drift ? CGFloat(sin(t / 53)) * u * 1.4 : 0
-                let dy = s.drift ? CGFloat(cos(t / 71)) * u * 1.4 : 0
-                Composition(s: s, r: r, u: u)
+                let m = Motion(level: s.burnIn, t: t, u: u)
+                Composition(s: s, r: r, u: u * m.scale)
+                    .frame(width: max(geo.size.width - 2 * m.reach, 10), height: max(geo.size.height - 2 * m.reach, 10))
+                    .opacity(m.opacity)
+                    .offset(x: m.dx, y: m.dy)
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .offset(x: dx, y: dy)
-                    .animation(.linear(duration: 1), value: dx)
+                    .animation(.linear(duration: 1), value: m.dx)
+                    .animation(.linear(duration: 1), value: m.scale)
                     .id(s.theme.id)
                     .transition(.opacity)
             }

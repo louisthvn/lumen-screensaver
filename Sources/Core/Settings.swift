@@ -29,6 +29,18 @@ final class Settings {
         var title: String { self == .regular ? "Regular" : "Clear" }
     }
 
+    enum BurnIn: String, CaseIterable, Identifiable {
+        case off, standard, strong
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .off: return "Off"
+            case .standard: return "Standard"
+            case .strong: return "Strong"
+            }
+        }
+    }
+
     static let factory: [String: Any] = [
         "themeID": "meridian",
         "rotation": Rotation.off.rawValue,
@@ -47,7 +59,7 @@ final class Settings {
         "city": "",
         "clockScale": 1.0,
         "glass": GlassStyle.regular.rawValue,
-        "burnInDrift": true,
+        "burnIn": BurnIn.standard.rawValue,
     ]
 
     let defaults: UserDefaults
@@ -162,9 +174,15 @@ final class Settings {
         get { GlassStyle(rawValue: defaults.string(forKey: "glass") ?? "") ?? .regular }
         set { put(newValue.rawValue, "glass") }
     }
-    /// Slowly move the clock around to protect OLED / mini-LED panels.
-    var burnInDrift: Bool {
-        get { defaults.bool(forKey: "burnInDrift") }
-        set { put(newValue, "burnInDrift") }
+    /// Burn-in protection for OLED / mini-LED panels.
+    /// standard: the clock drifts a little, continuously.
+    /// strong: a much wider drift, a jump to a new spot every couple of minutes, a slow change
+    /// of size, and slightly dimmer type.
+    var burnIn: BurnIn {
+        get {
+            if let raw = defaults.string(forKey: "burnIn"), let v = BurnIn(rawValue: raw) { return v }
+            return .standard
+        }
+        set { put(newValue.rawValue, "burnIn") }
     }
 }

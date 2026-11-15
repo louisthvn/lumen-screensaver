@@ -152,7 +152,15 @@ struct SettingsView: View {
                             ForEach(Settings.GlassStyle.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.segmented)
-                        Toggle("Drift slowly to prevent burn-in", isOn: store.bind({ $0.burnInDrift }, { $0.burnInDrift = $1 }))
+                        Picker("Burn-in protection", selection: store.bind({ $0.burnIn }, { $0.burnIn = $1 })) {
+                            ForEach(Settings.BurnIn.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        Text(s.burnIn == .strong
+                             ? "Strong: the clock roams widely, moves to a new spot every two minutes, slowly changes size and is slightly dimmer. Best for OLED."
+                             : s.burnIn == .standard ? "Standard: the clock drifts a little, continuously."
+                             : "Off: the clock stays exactly where the theme puts it.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                     Section("Picture") {
                         slider("Speed", store.bind({ $0.speed }, { $0.speed = $1 }), 0.2...2.5, String(format: "%.1f×", s.speed))
