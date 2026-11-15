@@ -1,0 +1,41 @@
+// name: Contours
+// blurb: Slowly morphing topographic contour lines
+// palette: forest
+// order: 9
+
+static float topo_height(float2 p, float t, float seed) {
+    float2 q = p * 1.5 + seed * 40.0;
+    float2 w = float2(sin(t * 0.031), cos(t * 0.027)) * 0.9;
+    float a = fbm(q + w + float2(t * 0.012, 0.0));
+    float b = fbm(q * 0.8 + float2(31.0, 17.0) - w.yx * 0.8);
+    return mix(a, b, 0.3 + 0.2 * sin(t * 0.04)) * 1.35;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.55 + u.intensity * 0.9;
+    float h = topo_height(p, t, u.seed);
+
+    // Soft height-tinted field
+    float3 col = mix(u.colorA.rgb, u.colorB.rgb * 0.5, smoothstep(0.15, 0.75, h));
+    col = mix(col, u.colorC.rgb * 0.35, smoothstep(0.55, 0.95, h) * 0.6);
+    col *= 0.8 + 0.2 * smoothstep(0.0, 1.0, h);
+
+    // Contours (anti-aliased in screen space)
+    float levels = 26.0 + u.intensity * 14.0;
+    float v = h * levels;
+    float fw = max(fwidth(v), 1e-4);
+    float dMinor = abs(fract(v - 0.5) - 0.5) / fw;                 // distance in pixels
+    float vm = v / 5.0;
+    float fwm = max(fwidth(vm), 1e-5);
+    float dMajor = abs(fract(vm - 0.5) - 0.5) / fwm;
+    float minor = 1.0 - smoothstep(0.35, 1.35, dMinor);
+    float major = 1.0 - smoothstep(0.6, 2.0, dMajor);
+    // fade lines out where they get too dense (avoids moire)
+    float dense = smoothstep(3.0, 8.0, 1.0 / fw);
+    minor *= dense;
+
+    float3 lineCol = mix(u.colorC.rgb, u.colorD.rgb, smoothstep(0.3, 0.9, h));
+    col += lineCol * minor * 0.30 * energy;
+    col += mix(lineCol, u.colorD.rgb, 0.5) * major * 0.30 * energy;
+    return col;
+}

@@ -1,0 +1,58 @@
+// name: Halftone
+// blurb: Risograph smoke, printed in two inks
+// order: 17
+// grain: 0.5
+// colorway: Riso, 0B0A14, FF4A3D, 3D5BFF, FFD9B0, FFF3E6, dark
+// colorway: Mint Press, 06100E, 14C79A, FF5C8A, F6F0B8, F4FFF8, dark
+// colorway: Cyanotype, 040A18, 2E7BFF, F2F2EA, FFB24A, FFFFFF, dark
+// colorway: Plum, 120610, E8438B, FF9A3C, 8A5CFF, FFF1F5, dark
+
+static float halftone_n(float2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { v += a * vnoise(p); p = p * 2.0 + float2(13.7, 7.1); a *= 0.5; }
+    return v / 0.875;
+}
+
+static float halftone_field(float2 p, float t, float sd) {
+    float2 q = p * 1.2;
+    float2 w = float2(halftone_n(q * 0.7 + float2(t, sd)), halftone_n(q * 0.7 + float2(4.0 - t * 0.8, sd + 2.0)));
+    q += (w - 0.5) * 1.5;
+    return halftone_n(q * 0.8 + float2(-t * 0.5, t * 0.4));
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.5 + 0.5 * u.intensity;
+    float tt = t * 0.010 * (0.6 + 0.8 * u.intensity);
+    float sd = u.seed * 40.0;
+    float cell = 1.0 / 72.0;   // in p-space (height units): ~110 dots across 16:9 width
+    float aa = 0.9 / u.resolution.y / cell;  // one pixel in cell units
+
+    float3 col = u.colorA.rgb;
+    // screen 1: 45 degrees, ink B
+    {
+        float2x2 R = rot2(0.7854);
+        float2 g = (R * p) / cell;
+        float2 id = floor(g) + 0.5;
+        float2 cen = transpose(R) * (id * cell);
+        float L = halftone_field(cen, tt, sd);
+        L = smoothstep(0.42, 0.80, L);
+        float d = length(g - id);
+        float r = 0.72 * sqrt(L);
+        float cov = smoothstep(r + aa, r - aa, d) * smoothstep(0.0, 2.0 * aa, r);
+        col = mix(col, u.colorB.rgb, cov);
+    }
+    // screen 2: 15 degrees, ink C, driven by a different slice of the field
+    {
+        float2x2 R = rot2(0.2618);
+        float2 g = (R * p) / cell;
+        float2 id = floor(g) + 0.5;
+        float2 cen = transpose(R) * (id * cell);
+        float L = halftone_field(cen + float2(0.35, -0.2), tt + 3.0, sd + 9.0);
+        L = smoothstep(0.52, 0.88, L);
+        float d = length(g - id);
+        float r = 0.62 * sqrt(L);
+        float cov = smoothstep(r + aa, r - aa, d) * smoothstep(0.0, 2.0 * aa, r);
+        col = mix(col, u.colorC.rgb, cov * 0.92);
+    }
+    return col;
+}

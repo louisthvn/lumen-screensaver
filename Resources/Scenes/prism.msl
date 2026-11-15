@@ -1,0 +1,66 @@
+// name: Prism
+// blurb: Translucent glass ribbons drifting through light
+// grain: 0.45
+// colorway: Iris, 0A0822, 4B3BFF, B06CFF, FFC9F2, FFFFFF, dark
+// colorway: Rose, 16070F, C2417A, FF9CB8, FFEDE6, FFFFFF, dark
+// colorway: Azure, 04081C, 1D4BFF, 4CC9FF, E8D9FF, FFFFFF, dark
+// order: 2
+
+// Signed position across ribbon i (0 at its centre line), in screen-ish units.
+static float prismAcross(float2 p, float i, float tt, float e, float seed) {
+    float ang = -0.62 + 0.08 * sin(tt * 0.7 + i * 1.9);
+    float2 q = rot2(ang) * p;
+    float along = q.x;
+    float wob = 0.16 * e * sin(along * 1.5 + tt * 0.9 + i * 2.3 + seed * 6.0)
+              + 0.07 * e * sin(along * 3.1 - tt * 1.3 + i * 4.1);
+    float base = (i - 1.5) * 0.30 + 0.06 * sin(tt * 0.5 + i * 1.3);
+    return q.y - base - wob;
+}
+
+static float3 prismSheet(float d, float along, float i, float tt, Uniforms u, float3 col) {
+    float w = 0.17 + 0.05 * sin(along * 1.1 + i * 2.0 + tt * 0.6);  // half width, varies along ribbon
+    float fr = 0.012;
+    // body mask with soft edges
+    float body = smoothstep(w + 0.05, w - 0.06, abs(d + 0.0));
+    // gradient across the sheet: darker lower edge -> brighter upper edge
+    float k = saturate(0.5 + 0.5 * d / w);
+    float3 tint = mix(palette(0.18 + 0.45 * k, u), palette(0.45 + 0.55 * k * k, u), 0.5 + 0.5 * sin(i * 2.4 + along * 0.7 + tt * 0.5));
+    float thick = 0.35 + 0.65 * smoothstep(-1.0, 1.0, sin(along * 1.2 + i * 2.7 - tt * 0.5));
+    // inner glow near the top edge and subtle dark pocket near the bottom
+    float inner = smoothstep(0.2, 1.0, k) * 0.55;
+    float3 body3 = tint * (0.16 + 0.34 * thick) * (0.55 + inner)
+                 * mix(0.55, 1.0, k);
+    // bright thin rim on the upper edge, with dispersion offsets
+    float eTop = d - w;
+    float rimC = exp(-eTop * eTop / (fr * fr * 1.6));
+    float rimB = exp(-(eTop + 0.016) * (eTop + 0.016) / (fr * fr * 2.2));
+    float rimD = exp(-(eTop - 0.016) * (eTop - 0.016) / (fr * fr * 2.2));
+    float3 rim = u.colorD.rgb * rimC * 0.5 + u.colorC.rgb * rimD * 0.7 + u.colorB.rgb * rimB * 0.9;
+    rim *= 0.5 + 0.5 * thick;
+    // faint rim on the lower edge
+    float eBot = d + w;
+    float rimL = exp(-eBot * eBot / (fr * fr * 3.0));
+    rim += u.colorC.rgb * rimL * 0.16;
+    // broad soft sheen
+    float sheen = exp(-pow((d - 0.45 * w) / (0.6 * w), 2.0)) * smoothstep(0.0, 1.0, thick) * 0.22;
+    float3 add = body3 * body + rim * smoothstep(w + 0.12, w - 0.1, abs(d)) + u.colorD.rgb * sheen * body;
+    // stacked tinted glass: screen blend
+    return 1.0 - (1.0 - col) * (1.0 - saturate(add));
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.7 + u.intensity * 0.7;
+    float tt = t * 0.045;
+    // deep background gradient
+    float g = saturate(0.5 + 0.8 * dot(p, float2(0.5, 0.7)));
+    float3 col = mix(u.colorA.rgb * 1.3, mix(u.colorA.rgb, u.colorB.rgb, 0.4), g * g);
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float d = prismAcross(p, fi, tt, e, u.seed);
+        float along = (rot2(-0.62) * p).x + tt * 0.3 * (fi - 1.5);
+        col = prismSheet(d, along, fi, tt, u, col);
+    }
+    // soft ambient bloom tying sheets together
+    col += u.colorB.rgb * 0.05 * smoothstep(0.9, 0.0, length(p - float2(0.2, 0.1)));
+    return col;
+}

@@ -1,0 +1,49 @@
+// name: Marble
+// blurb: Poured acrylic folding into slow lobes
+// order: 15
+// grain: 0.6
+// colorway: Acrylic, 140621, FF2E88, FF6A1F, 22D3EE, FFFFFF, dark
+// colorway: Lagoon, 021A22, 0F7FFF, 2EE6C8, FF6B8B, FFFFFF, dark
+// colorway: Ember, 1A0408, E01E37, FF8A1F, 7B2CFF, FFF4EA, dark
+// colorway: Violet Hour, 0C0624, 6A2BFF, FF4FB0, FFC24B, FFFFFF, dark
+
+static float marble_edge(float h, float th, float soft) {
+    float w = max(fwidth(h) * 0.8, 1e-4) + soft;
+    return smoothstep(-w, w, h - th);
+}
+
+static float marble_n(float2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 3; i++) { v += a * vnoise(p); p = p * 2.0 + float2(13.7, 7.1); a *= 0.5; }
+    return v / 0.875;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.5 + 0.5 * u.intensity;
+    float tt = t * 0.010 * (0.6 + 0.8 * u.intensity);
+    float sd = u.seed * 20.0;
+    float2 q = p * 1.3;
+    float2 w1 = float2(marble_n(q * 0.8 + float2(tt + sd, -tt * 0.7)),
+                       marble_n(q * 0.8 + float2(5.2 - tt * 0.8, 1.3 + tt * 0.9 + sd)));
+    q += (w1 - 0.5) * (2.6 + 0.8 * e);
+    float2 w2 = float2(marble_n(q * 0.9 + float2(1.7, 9.2) + tt * 0.6),
+                       marble_n(q * 0.9 + float2(8.3, 2.8) - tt * 0.5));
+    q += (w2 - 0.5) * 1.2;
+    float h = marble_n(q * 1.15 + float2(3.1, 8.4) + float2(tt * 0.5, tt * 0.4));
+    h = saturate((h - 0.5) * 3.4 + 0.5);
+    h += (p.x * 0.20 - p.y * 0.15);
+
+    float3 A = u.colorA.rgb, B = u.colorB.rgb, C = u.colorC.rgb, D = u.colorD.rgb;
+    float3 col = A;
+    col = mix(col, B, marble_edge(h, 0.28, 0.070));
+    col = mix(col, C, marble_edge(h, 0.46, 0.0));
+    col = mix(col, D, marble_edge(h, 0.62, 0.090));
+    col = mix(col, mix(A, B, 0.35), marble_edge(h, 0.78, 0.0));
+    col = mix(col, B, marble_edge(h, 0.90, 0.080));
+    // gentle depth: darker toward the low side of each lobe
+    float sh = marble_n(q * 1.1 + 11.0);
+    col *= 0.86 + 0.28 * sh;
+    float rim = exp(-pow((h - 0.46) / (fwidth(h) * 1.5 + 0.010), 2.0));
+    col += D * rim * 0.10;
+    return col;
+}

@@ -1,0 +1,35 @@
+// name: Glow
+// blurb: A sunrise held under deep blue
+// order: 18
+// grain: 0.8
+// colorway: Ultramarine, 040A3A, 1236E8, FF4E8B, FFB04A, FFF3E0, dark
+// colorway: Oxblood, 120306, 7A0E2A, FF5A2A, FFC46B, FFF2E2, dark
+// colorway: Deep Teal, 02141A, 06607A, 4FD6A8, FFE9A0, F4FFF8, dark
+// colorway: Violet Dawn, 0A0420, 4B1CC8, E83DB0, FF9C5A, FFFFFF, dark
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.5 + 0.5 * u.intensity;
+    float tt = t * 0.02;
+    float sd = u.seed * 6.28;
+    float breath = 0.5 + 0.5 * sin(tt * 1.3 + sd);
+    float3 A = u.colorA.rgb, B = u.colorB.rgb, C = u.colorC.rgb, D = u.colorD.rgb;
+
+    // field: deep at the top, saturated mid-frame, with slow soft cloudiness
+    float n = vnoise(p * 1.3 + float2(tt * 0.4, sd)) * 0.65 + vnoise(p * 2.6 + float2(-tt * 0.3, sd + 3.0)) * 0.35;
+    float v = smoothstep(0.55, -0.45, p.y + (n - 0.5) * 0.3);
+    float3 col = mix(A, B, 0.15 + 0.85 * v);
+    col *= 0.9 + 0.2 * smoothstep(-0.6, 0.6, -p.x * 0.5 + n - 0.5);
+
+    float2 c = float2(0.24 + 0.10 * sin(tt * 0.7 + sd), -0.58 + 0.03 * sin(tt * 1.1) - 0.04 * breath);
+    float2 d2 = (p - c) * float2(0.72, 1.0);
+    float r = length(d2);
+    float R = 0.72 + 0.06 * breath * (0.5 + e);
+    float halo = exp(-r * r / (R * R * 2.2));
+    float g = exp(-pow(r / R, 1.7) * 2.6);
+    float core = exp(-pow(r / (R * 0.6), 2.0) * 2.0);
+    col = mix(col, B * 1.15, saturate(halo * 0.5));
+    col = mix(col, C, smoothstep(0.05, 0.60, g));
+    col = mix(col, D, smoothstep(0.30, 0.95, core));
+    col += D * core * core * 0.25;
+    return col;
+}

@@ -1,0 +1,56 @@
+// name: Dunes
+// blurb: Soft layered ridges drifting through warm light
+// grain: 0.45
+// colorway: Peach, 1A0A0C, F0506E, FF9B6A, FFE3B8, FFFFFF, dark
+// colorway: Ember, 140504, D42A1C, FF8A1F, FFE7B0, FFFFFF, dark
+// colorway: Graphite, 060608, 3A3D48, 9AA0B4, F4F5F8, FFFFFF, dark
+// order: 6
+
+static float dunes_curve(float x, float k, float t, float seed, float e) {
+    float fk = k;
+    float sp = 0.012 + 0.006 * fk;
+    float ph = seed * 6.0 + fk * 2.3;
+    float a = 0.07 + 0.016 * fk;
+    float w = 0.9 + 0.22 * fk;
+    float s = 0.62 * sin(w * x + ph + t * sp * (gmod(fk, 2.0) < 1.0 ? 1.0 : -1.0) * 3.0)
+            + 0.38 * sin(w * 1.9 * x - ph * 1.7 + t * sp * 1.9);
+    float breathe = 0.85 + 0.15 * sin(t * 0.02 + fk);
+    return -0.34 + 0.115 * (5.0 - fk) * 1.0 - 0.0 + a * s * e * breathe - 0.0;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.7 + 0.6 * u.intensity;
+    // sky: luminous haze rising from the horizon
+    float sky = smoothstep(-0.55, 0.55, p.y);
+    float3 col = mix(palette(0.80, u), palette(0.46, u), sky);
+    col = mix(col, palette(0.18, u), smoothstep(0.1, 0.75, p.y) * 0.75);
+    // large soft sun-glow
+    float2 g = p - float2(0.25 * sin(t * 0.01 + u.seed * 6.0), 0.22);
+    col += u.colorD.rgb * 0.22 * exp(-dot(g, g) * 3.2);
+
+    const int N = 6;
+    for (int i = 0; i < N; i++) {
+        float k = float(i);
+        float f = k / float(N - 1);               // 0 back .. 1 front
+        float h = dunes_curve(p.x, k, t, u.seed, e) - 0.01;
+        float d = h - p.y;                         // >0 inside layer
+        float w = max(fwidth(d), 1e-4) * 1.2;
+        float cover = smoothstep(-w, w, d);
+        // soft shadow cast onto what is behind, above the crest
+        float sh = exp(-max(-d, 0.0) / (0.05 + 0.03 * f)) * (1.0 - cover);
+        col *= 1.0 - 0.38 * sh * (0.55 + 0.45 * f);
+        // body: lighter at crest, deepening downward; layers darken toward the front
+        float tone = 0.74 - 0.56 * f;
+        float depth = smoothstep(0.0, 0.32, d);
+        float3 crest = palette(tone + 0.14, u);
+        float3 body = palette(tone - 0.10 - 0.06 * f, u);
+        float3 lc = mix(crest, body, depth);
+        // luminous rim along crest
+        float rim = exp(-max(d, 0.0) / 0.012) * cover;
+        lc += u.colorD.rgb * 0.10 * rim * (1.0 - 0.5 * f);
+        // faint haze on far layers
+        lc = mix(lc, palette(0.6, u), (1.0 - f) * 0.12 * (1.0 - depth));
+        col = mix(col, lc, cover);
+    }
+    return col * 0.95;
+}

@@ -1,0 +1,47 @@
+// name: Silk
+// blurb: Soft flowing folds of satin in motion
+// grain: 0.45
+// colorway: Rose, 16070F, C2417A, FF9CB8, FFEDE6, FFFFFF, dark
+// colorway: Azure, 04081C, 1D4BFF, 4CC9FF, E8D9FF, FFFFFF, dark
+// colorway: Peach, 1A0A0C, F0506E, FF9B6A, FFE3B8, FFFFFF, dark
+// order: 4
+
+static float silkHeight(float2 p, float tt, float seed) {
+    float2 q = p;
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        q += 0.30 / (1.0 + fi * 0.9) * float2(
+            sin(q.y * (1.7 + fi * 0.9) + tt * (1.0 + fi * 0.3) + fi * 1.7 + seed * 6.0),
+            cos(q.x * (1.5 + fi * 0.8) - tt * (0.8 + fi * 0.25) + fi * 2.3));
+    }
+    float h = q.x * 1.0 + q.y * 0.55;
+    return sin(h * 4.2 + tt * 1.5) * 0.6 + sin(h * 1.7 - q.y * 1.4 + tt * 0.7) * 0.9
+         + 0.25 * sin(h * 9.0 + q.y * 3.0 - tt * 2.0);
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.7 + u.intensity * 0.6;
+    float tt = t * 0.06;
+    float e = 0.004;
+    float h0 = silkHeight(p, tt, u.seed);
+    float hx = silkHeight(p + float2(e, 0.0), tt, u.seed);
+    float hy = silkHeight(p + float2(0.0, e), tt, u.seed);
+    float2 g = float2(hx - h0, hy - h0) / e;
+    float3 n = normalize(float3(-g * 0.17, 1.0));
+    float3 L = normalize(float3(-0.5, 0.6, 0.65));
+    float3 V = float3(0.0, 0.0, 1.0);
+    float diff = saturate(dot(n, L));
+    float3 H = normalize(L + V);
+    float spec = pow(saturate(dot(n, H)), 40.0);
+    float broad = pow(saturate(dot(n, H)), 6.0);
+
+    float hh = saturate(h0 * 0.25 + 0.5);
+    float3 base = mix(u.colorA.rgb * 1.4, u.colorB.rgb, hh);
+    float3 col = base * (0.35 + 0.75 * diff);
+    col = mix(col, u.colorC.rgb * 0.8, broad * 0.35);
+    col += u.colorD.rgb * spec * 0.35 * energy;
+    // deep creases
+    col *= 0.7 + 0.3 * smoothstep(-0.2, 0.9, diff);
+    col *= 0.9 * energy;
+    return col;
+}

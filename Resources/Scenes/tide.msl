@@ -1,0 +1,42 @@
+// name: Tide
+// blurb: Slow rings of light swelling from below the horizon
+// grain: 0.45
+// colorway: Lagoon, 021018, 0077B6, 2EE6D6, F3FFE0, FFFFFF, dark
+// colorway: Sand, 120D08, 9C6B3F, E3B98A, FFF3DC, FFFFFF, dark
+// colorway: Dusk, 0D0620, 6A2BFF, FF4F9A, FFC078, FFFFFF, dark
+// order: 8
+
+static float tide_band(float x, float sharp) {
+    float s = 0.5 + 0.5 * sin(x * TAU);
+    return pow(s, sharp);
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.6 + 0.8 * u.intensity;
+    float sd = u.seed * 6.28;
+    float2 c = float2(0.08 * sin(t * 0.008 + sd), -0.95);
+    float2 d = p - c;
+    float r = length(d);
+    float ang = atan2(d.x, d.y);
+    // refraction: low-frequency wobble of radius
+    float rr = r + 0.035 * e * sin(r * 5.0 - t * 0.03 + ang * 3.0 + sd)
+                 + 0.02 * e * sin(r * 11.0 + t * 0.02 - ang * 5.0);
+    float flow = t * 0.012;
+    // three band families with different widths
+    float b1 = tide_band(rr * 1.15 - flow, 2.2);
+    float b2 = tide_band(rr * 0.62 - flow * 0.7 + 0.3 + 0.08 * b1, 3.5);
+    float b3 = tide_band(rr * 2.1 - flow * 1.4 + 0.6 * b2, 6.0);
+    float glow = exp(-max(rr - 0.55, 0.0) * 2.4);           // brightest near horizon
+    float fadeUp = smoothstep(0.75, -0.05, p.y - (0.05 * sin(sd)));  // upper area to dark
+    float fade = fadeUp * (0.6 + 0.4 * glow);
+    float3 col = mix(u.colorA.rgb * 0.9, u.colorB.rgb * 0.18, smoothstep(0.5, -0.5, p.y));
+    col = mix(col, u.colorB.rgb * 1.15, b1 * fade);
+    col = mix(col, u.colorC.rgb, b2 * 0.8 * fade);
+    col += u.colorC.rgb * b3 * 0.22 * fade;
+    col += u.colorD.rgb * pow(b1 * b2, 1.5) * 0.35 * fade;
+    // horizon glow
+    col += u.colorB.rgb * 0.35 * exp(-pow(max(p.y + 0.5, 0.0), 1.0) * 3.2) * (0.6 + 0.4 * b1);
+    // shadow troughs between bands
+    col *= 0.78 + 0.22 * smoothstep(0.0, 0.5, b1 + b2);
+    return col * 0.95;
+}

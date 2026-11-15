@@ -1,0 +1,39 @@
+// name: Aurora
+// blurb: Curtains of northern light over a starry sky
+// palette: aurora
+// order: 1
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.55 + u.intensity * 0.9;
+
+    // Night sky gradient
+    float3 col = mix(u.colorA.rgb * 1.6, u.colorA.rgb * 0.35, uv.y);
+
+    // Stars with a slow twinkle
+    float2 sp = p * 90.0;
+    float2 cell = floor(sp);
+    float2 rnd = hash22(cell);
+    float star = smoothstep(0.09, 0.0, length(fract(sp) - 0.2 - rnd * 0.6));
+    star *= step(0.86, hash21(cell + 7.0)) * (0.55 + 0.45 * sin(t * (1.0 + rnd.x * 2.0) + rnd.y * TAU));
+    col += star * 0.8 * smoothstep(0.15, 0.7, uv.y);
+
+    // Three curtains of light
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float2 q = float2(p.x * (1.1 + fi * 0.35) + fi * 3.7, t * 0.05 + fi * 11.0);
+        float wave = fbm(q + float2(t * 0.03, 0.0)) - 0.5;
+        float center = 0.12 - fi * 0.13 + wave * 0.42 + 0.05 * sin(p.x * 2.0 + t * 0.2 + fi);
+        float d = p.y - center;
+        // Sharp lower edge, long soft fade upward
+        float band = smoothstep(-0.02, 0.0, d) * exp(-max(d, 0.0) * (5.5 - energy * 1.5));
+        // Vertical rays
+        float rays = 0.55 + 0.45 * vnoise(float2(p.x * 26.0 + wave * 9.0 + fi * 5.0, t * 0.35));
+        float3 tint = mix(u.colorB.rgb, u.colorC.rgb, saturate(d * 3.0 + 0.2));
+        tint = mix(tint, u.colorD.rgb, saturate(d * 2.6 - 0.25));
+        col += tint * band * rays * energy * (0.75 - fi * 0.15);
+    }
+
+    // Faint glow on the horizon
+    col += u.colorB.rgb * 0.12 * exp(-uv.y * 6.0);
+    return col;
+}

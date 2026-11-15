@@ -1,0 +1,60 @@
+// name: Ocean
+// blurb: Moonlit night sea with glinting waves from the shore
+// palette: ocean
+// order: 5
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.6 + u.intensity * 0.8;
+    float horizon = 0.12;               // in p.y units
+    float2 moonPos = float2(0.28 + 0.1 * sin(u.seed * 6.0), 0.30);
+    float3 col;
+
+    if (p.y > horizon) {
+        float h = (p.y - horizon) / (0.5 - horizon);
+        col = mix(u.colorB.rgb * 0.45, u.colorA.rgb * 0.8, pow(saturate(h), 0.6));
+        // sky glow around the moon
+        float dm = length(p - moonPos);
+        col += mix(u.colorC.rgb, u.colorD.rgb, 0.4) * 0.35 * exp(-dm * 4.5) * energy;
+        // moon disc
+        col += u.colorD.rgb * smoothstep(0.045, 0.040, dm) * 0.9;
+        // stars
+        float2 sp = p * 70.0;
+        float2 cell = floor(sp);
+        float2 rnd = hash22(cell);
+        float s = smoothstep(0.1, 0.0, length(fract(sp) - 0.2 - rnd * 0.6));
+        s *= step(0.9, hash21(cell + 5.0)) * (0.6 + 0.4 * sin(t + rnd.y * TAU));
+        col += s * 0.6 * smoothstep(0.25, 0.7, h);
+        // thin cloud
+        float c = fbm(float2(p.x * 2.0 + t * 0.01, p.y * 7.0) + 4.0);
+        col += u.colorB.rgb * smoothstep(0.5, 0.75, c) * 0.12 * (1.0 - h);
+    } else {
+        // sea: perspective depth
+        float d = horizon - p.y;                 // 0 at horizon
+        float z = 1.0 / (d + 0.02);              // large far away
+        float depth = saturate(d / (horizon + 0.5));
+        float3 water = mix(u.colorB.rgb * 0.35, u.colorA.rgb * 0.6, pow(depth, 0.6));
+        col = water;
+        // wave field in world coords
+        float wx = p.x * z * 0.12;
+        float wz = z * 0.5 + t * 0.35;
+        float w = sin(wz * 3.0 + sin(wx * 4.0 + t * 0.2) * 1.2) * 0.5
+                + sin(wz * 5.3 - wx * 3.0 + t * 0.15) * 0.3
+                + sin(wx * 9.0 + wz * 2.0) * 0.2;
+        // wave line shading (fade out with distance to avoid moire)
+        float fade = smoothstep(18.0, 4.0, z);
+        float lines = smoothstep(0.62, 1.0, w) * fade;
+        col += u.colorB.rgb * lines * 0.4 * energy;
+        // moon reflection column with glints
+        float refl = exp(-pow((p.x - moonPos.x) * (1.0 + z * 0.12), 2.0) * 18.0);
+        float g = vnoise(float2(p.x * z * 3.0 + t * 0.2, wz * 7.0));
+        float g2 = vnoise(float2(p.x * z * 7.0 - t * 0.15, wz * 14.0 + 9.0));
+        float glint = smoothstep(0.68, 0.98, g * 0.6 + g2 * 0.55 + w * 0.15) * fade;
+        col += mix(u.colorC.rgb, u.colorD.rgb, 0.6) * glint * refl * energy * 0.9;
+        col += u.colorC.rgb * 0.12 * refl * exp(-d * 5.0) * energy;
+        // horizon glow
+        col += u.colorC.rgb * 0.12 * exp(-d * 28.0);
+    }
+    // horizon haze line
+    col += u.colorC.rgb * 0.08 * exp(-abs(p.y - horizon) * 40.0);
+    return col;
+}

@@ -1,0 +1,54 @@
+// name: Holo
+// blurb: A single sweep of iridescent foil on charcoal
+// order: 13
+// grain: 0.75
+// colorway: Foil, 1D1D21, 2D6BFF, FF4FA8, 7CF2D0, F4F4F8, dark
+// colorway: Oil Slick, 1F1D19, 1FB58C, F5A623, A24CFF, F6F2EA, dark
+// colorway: Rose Gold, 221A1D, FF8A5B, FF4F7B, E5D1FF, FFF4F0, dark
+// colorway: Ice, 152026, 2A5BD7, 6FE3F0, E7E4FF, F4F8FA, dark
+
+static float3 holo_film(float v, Uniforms u) {
+    float wB = 0.5 + 0.5 * cos(TAU * v);
+    float wC = 0.5 + 0.5 * cos(TAU * (v - 0.3333));
+    float wD = 0.5 + 0.5 * cos(TAU * (v - 0.6667));
+    wB *= wB * wB; wC *= wC * wC; wD *= wD * wD;
+    return (u.colorB.rgb * wB + u.colorC.rgb * wC + u.colorD.rgb * wD) / (wB + wC + wD + 1e-4);
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.6 + 0.8 * u.intensity;
+    float3 bg = u.colorA.rgb;
+    // charcoal field: subtle tonal drift
+    float n0 = fbm(p * 1.1 + float2(t * 0.004, u.seed * 9.0));
+    float3 col = bg * (0.7 + 0.8 * n0);
+    col += bg * 0.9 * exp(-dot(p - float2(0.35, -0.25), p - float2(0.35, -0.25)) * 2.5);
+
+    // sweeping centre-line
+    float ang = -0.42;
+    float2 pr = rot2(ang) * p;
+    float cl = 0.07 * sin(pr.x * 2.1 + t * 0.021 + u.seed * 6.0) + 0.03 * sin(pr.x * 4.3 - t * 0.017);
+    cl += 0.06 * e * sin(t * 0.013);
+    float d = pr.y - cl - 0.02;
+    float hw = 0.135 + 0.035 * sin(pr.x * 1.6 + t * 0.011);   // half width
+    float s = d / hw;                                      // -1..1 across band
+    float edge = max(fwidth(s), 1e-4);
+    float mask = 1.0 - smoothstep(0.78, 1.0, abs(s));
+    mask = smoothstep(0.0, 1.0, mask);
+    // thin film thickness: tilts across band, bends along its length, drifts
+    float w1 = fbm(float2(pr.x * 1.4 - t * 0.012, s * 0.9 + 4.0)) - 0.5;
+    float th = s * 0.55 + 0.35 * s * s + w1 * 0.5 * e + pr.x * 0.25 - t * 0.010;
+    float3 film = holo_film(th * 2.1, u);
+    // darker bevel toward the edges, hot core
+    float bevel = 1.0 - smoothstep(0.55, 1.0, abs(s));
+    film *= 0.55 + 0.6 * bevel;
+    float core = exp(-pow(abs(s + 0.12 * sin(pr.x * 3.0 + t * 0.02)) * 4.5, 2.0));
+    float3 hot = mix(u.colorD.rgb, float3(1.0), 0.6);
+    film = mix(film, hot, core * (0.65 - 0.35 * dot(u.colorD.rgb, float3(0.33))));
+    // second thin sheen line
+    film += 0.12 * exp(-pow((s - 0.55) * 7.0, 2.0)) * hot;
+    // soft glow spilling onto charcoal
+    float glow = exp(-max(abs(s) - 0.8, 0.0) * 3.2) * 0.14;
+    col += holo_film(th * 2.1, u) * glow * (1.0 - mask);
+    col = mix(col, film, mask);
+    return col;
+}

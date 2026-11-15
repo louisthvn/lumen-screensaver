@@ -1,0 +1,53 @@
+// name: Lava Lamp
+// blurb: Soft blobs rising, merging and sinking
+// palette: ember
+// order: 10
+
+static float lava_field(float2 p, float t, float seed) {
+    float f = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float fi = float(i);
+        float r1 = hash11(fi * 3.17 + seed * 11.0);
+        float r2 = hash11(fi * 7.31 + 2.0 + seed * 5.0);
+        float r3 = hash11(fi * 5.13 + 4.0);
+        float sp = 0.045 + r1 * 0.05;
+        float ph = r2 * TAU;
+        float y = sin(t * sp + ph) * (0.34 + 0.08 * r3) + 0.05 * sin(t * 0.13 + fi);
+        float x = (r3 - 0.5) * 1.0 + 0.1 * sin(t * (0.05 + r1 * 0.04) + fi * 2.0);
+        float rad = 0.15 + r2 * 0.1 + 0.02 * sin(t * 0.2 + fi * 1.7);
+        // balls are larger when low (heat) to feel like wax
+        rad *= 1.0 + 0.2 * (0.5 - y * 1.4);
+        float2 d = p - float2(x, y);
+        float w = saturate(1.0 - dot(d, d) / (rad * rad));
+        f += w * w * w;
+    }
+    return f * 2.8;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.6 + u.intensity * 0.7;
+    float f = lava_field(p, t, u.seed);
+
+    // Backdrop: warm glow rising from the bottom
+    float3 col = mix(u.colorA.rgb * 1.5, u.colorA.rgb * 0.5, uv.y);
+    col += u.colorB.rgb * 0.16 * exp(-uv.y * 3.2) * energy;
+    col += u.colorB.rgb * 0.05 * smoothstep(0.0, 0.5, f) ; // halo
+
+    // Halo around blobs
+    float halo = smoothstep(0.35, 0.95, f) * (1.0 - smoothstep(0.95, 1.1, f));
+    col += mix(u.colorB.rgb, u.colorC.rgb, 0.4) * halo * 0.22 * energy;
+
+    // Blob body
+    float body = smoothstep(0.96, 1.06, f);
+    float depth = saturate((f - 1.0) * 0.45);
+    float3 inner = mix(u.colorB.rgb, u.colorC.rgb, depth * 0.9 + 0.15 * uv.y);
+    inner *= 0.5 + 0.18 * energy;
+    col = mix(col, inner, body);
+
+    // Glowing rim just inside the edge
+    float rim = exp(-pow((f - 1.1) * 7.0, 2.0)) * body;
+    col += u.colorD.rgb * rim * 0.28 * energy;
+    // gentle highlight deep inside
+    col += u.colorD.rgb * smoothstep(2.2, 4.5, f) * 0.1;
+    return col;
+}

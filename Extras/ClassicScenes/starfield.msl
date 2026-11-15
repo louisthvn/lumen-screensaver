@@ -1,0 +1,52 @@
+// name: Starfield
+// blurb: Gliding forward through layers of stars
+// palette: mono
+// order: 3
+
+// Stars live in thin angular wedges and fly outward from the view centre.
+static float starfieldLayer(float ang, float r, float t, float layer, float seed, float speed, float streak) {
+    float N = 70.0 + layer * 34.0;
+    float a = ang / TAU * N;
+    float w = floor(a);
+    float fa = fract(a);
+    float h = hash21(float2(w, layer * 13.0 + seed * 7.0));
+    float h2 = hash21(float2(w + 31.0, layer * 5.0 + seed));
+    float live = step(0.45, h);
+    float s = fract(h2 + t * speed * (0.8 + 0.5 * layer * 0.3 + 0.4 * fract(h * 9.0)));
+    float rh = 0.012 + 1.05 * pow(s, 2.3);
+    float along = r - rh;
+    float len = streak * rh * 0.4 + 0.004;
+    float off = 0.5 + (fract(h * 17.0) - 0.5) * 0.4;
+    float across = (fa - off) * r * TAU / N;
+    float wd = 0.0011 + 0.0016 * s;
+    float acr = exp(-across * across / (wd * wd));
+    float head = exp(-max(along, 0.0) * max(along, 0.0) / (wd * wd * 2.0));
+    float tail = along < 0.0 ? saturate(1.0 + along / len) : 1.0;
+    float v = acr * head * tail * live;
+    v *= smoothstep(0.0, 0.2, s) * smoothstep(0.04, 0.2, r);
+    v *= 0.35 + 0.65 * s;
+    return v * (0.5 + 0.5 * fract(h * 41.0));
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.6 + u.intensity * 0.8;
+    float speed = 0.025 + 0.05 * u.intensity;
+    float streak = 0.03 + u.intensity * u.intensity * 1.1;
+
+    float r = length(p);
+    float ang = atan2(p.y, p.x) + PI;
+    float3 col = mix(u.colorA.rgb, u.colorB.rgb * 0.22, smoothstep(0.9, 0.0, r));
+    // subtle coloured depth haze
+    float haze = fbm(p * 1.8 + float2(u.seed * 9.0, t * 0.012));
+    float hz2 = fbm(p * 0.8 + 11.0 + u.seed * 3.0 - t * 0.006);
+    col += mix(u.colorB.rgb, u.colorC.rgb, hz2) * smoothstep(0.25, 0.85, haze) * 0.13 * energy;
+
+    float v = 0.0;
+    for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        v += starfieldLayer(ang, r, t, fi, u.seed, speed, streak) * (0.8 + 0.2 * fi * 0.5);
+    }
+    float3 tint = mix(float3(1.0), u.colorD.rgb, 0.3);
+    col += tint * v * energy * 1.2;
+    return col;
+}

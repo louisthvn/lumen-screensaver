@@ -1,0 +1,44 @@
+// name: Kaleidoscope
+// blurb: Slowly turning jewel symmetry over flowing colour
+// palette: neon
+// order: 11
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.55 + u.intensity * 0.8;
+    float n = 8.0;
+    float seg = TAU / n;
+
+    // Fold into one wedge, wedge itself slowly rotates
+    float2 q = rot2(t * 0.025) * p;
+    float r = length(q);
+    float a = atan2(q.y, q.x);
+    a = gmod(a, seg);
+    a = abs(a - seg * 0.5);
+    float2 k = r * float2(cos(a), sin(a));
+
+    // Zoom drift keeps it alive without looping visibly
+    float2 flow = float2(t * 0.035, -t * 0.02) + u.seed * 20.0;
+    float2 w = k * 3.2;
+    float n1 = fbm(w + flow);
+    float n2 = fbm(w * 1.3 - flow.yx * 1.4 + n1 * 1.6 + 7.0);
+
+    // Jewel facets: smooth cellular bands
+    float bands = 0.5 + 0.5 * sin(n2 * 11.0 + r * 9.0 - t * 0.12);
+    float facet = smoothstep(0.35, 0.95, bands);
+
+    float3 col = mix(u.colorA.rgb * 1.2, u.colorB.rgb * 0.55, smoothstep(0.25, 0.7, n1));
+    col = mix(col, u.colorC.rgb * 0.7, facet * smoothstep(0.35, 0.8, n2) * 0.8);
+
+    // thin bright lines along facet edges
+    float edge = exp(-pow((bands - 0.5) * 9.0, 2.0));
+    col += u.colorD.rgb * edge * 0.16 * energy * smoothstep(0.3, 0.65, n2);
+    // fold seams
+    float seam = smoothstep(0.03, 0.0, a) + smoothstep(0.03, 0.0, seg * 0.5 - a);
+    col += u.colorC.rgb * seam * 0.04 * smoothstep(0.05, 0.4, r);
+
+    // Dark centre for the clock, soft falloff outward
+    float rad = smoothstep(0.02, 0.5, r);
+    col *= (0.3 + 0.7 * rad) * (0.5 + 0.28 * energy);
+    col *= 1.0 - 0.5 * smoothstep(0.55, 1.0, r);
+    return col;
+}

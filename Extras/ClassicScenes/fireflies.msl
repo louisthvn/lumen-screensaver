@@ -1,0 +1,82 @@
+// name: Fireflies
+// blurb: Dusk meadow with softly blinking fireflies
+// palette: forest
+// order: 12
+
+static float3 fireflies_layer(float2 p, float t, Uniforms u, float cs, float seed, float size) {
+    float2 g = p / cs + seed * 31.0;
+    float2 ci = floor(g);
+    float3 acc = float3(0.0);
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            float2 c = ci + float2(float(i), float(j));
+            float2 r = hash22(c + seed * 13.0);
+            float r3 = hash21(c * 1.7 + 5.0);
+            float exists = step(0.35, r3);
+            float2 fq = 0.12 + r * 0.25;
+            float2 pos = c + 0.5 + float2(
+                0.38 * sin(t * fq.x + r.y * TAU) + 0.15 * sin(t * fq.x * 2.3 + r.x * 9.0),
+                0.38 * sin(t * fq.y + r.x * TAU) + 0.15 * cos(t * fq.y * 1.9 + r.y * 7.0));
+            float2 d = (g - pos) * cs;
+            float d2 = dot(d, d);
+            // soft blink with long dark gaps
+            float ph = t * (0.25 + r.x * 0.35) + r.y * TAU;
+            float blink = pow(saturate(0.5 + 0.5 * sin(ph)), 3.0);
+            blink = smoothstep(0.05, 0.9, blink);
+            float core = exp(-d2 / (size * size));
+            float glow = exp(-d2 / (size * size * 18.0));
+            float3 hue = mix(u.colorC.rgb, u.colorD.rgb, r3);
+            acc += exists * blink * (hue * glow * 0.35 + mix(hue, float3(1.0), 0.5) * core * 1.0);
+        }
+    }
+    return acc;
+}
+
+static float fireflies_ridge(float x, float seedv, float base, float amp, float jag) {
+    float n = vnoise(float2(x * 3.0 + seedv, seedv)) * 0.6 + vnoise(float2(x * 9.0 + seedv * 2.0, 1.0)) * 0.4;
+    float tri = abs(fract(x * jag + seedv) - 0.5);
+    return base + amp * n + 0.02 * tri;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.6 + u.intensity * 0.7;
+    // Dusk sky
+    float h = saturate(uv.y);
+    float3 col = mix(u.colorB.rgb * 0.38, u.colorA.rgb * 0.9, smoothstep(0.15, 0.85, h));
+    col += u.colorC.rgb * 0.12 * exp(-pow((uv.y - 0.3) * 4.0, 2.0));
+    // few faint stars
+    float2 sp = p * 70.0;
+    float2 cell = floor(sp);
+    float2 rn = hash22(cell);
+    float star = smoothstep(0.1, 0.0, length(fract(sp) - 0.2 - rn * 0.6)) * step(0.93, hash21(cell + 3.0));
+    col += star * 0.4 * smoothstep(0.55, 0.9, uv.y) * (0.6 + 0.4 * sin(t * 0.8 + rn.x * 20.0));
+
+    // Far hills
+    float hFar = fireflies_ridge(p.x, 4.0 + u.seed, -0.24, 0.14, 0.0);
+    float farMask = smoothstep(0.004, -0.004, p.y - hFar);
+    col = mix(col, mix(u.colorA.rgb, u.colorB.rgb, 0.18) * 0.55, farMask);
+
+    // Far fireflies, behind the treeline
+    col += fireflies_layer(p + float2(0.2, 0.1), t, u, 0.2, 0.7, 0.007) * 0.35 * energy;
+
+    // Treeline: spiky pines
+    float hTree = fireflies_ridge(p.x * 1.2, 11.0 + u.seed, -0.30, 0.17, 0.0);
+    float pines = abs(fract(p.x * 13.0 + 0.3 * sin(p.x * 5.0)) - 0.5);
+    float pn = vnoise(float2(floor(p.x * 13.0), 2.0));
+    hTree += (0.05 + 0.07 * pn) * (1.0 - pines * 2.0) * smoothstep(-0.2, 0.0, hTree - -0.3);
+    float treeMask = smoothstep(0.004, -0.004, p.y - hTree);
+    float3 sil = u.colorA.rgb * 0.18;
+    col = mix(col, sil, treeMask);
+
+    // Grass foreground
+    float blade = vnoise(float2(p.x * 70.0, 1.0)) * 0.025 + vnoise(float2(p.x * 25.0, 5.0)) * 0.03;
+    float hGrass = -0.40 + blade;
+    float grassMask = smoothstep(0.004, -0.004, p.y - hGrass);
+    col = mix(col, u.colorA.rgb * 0.08, grassMask);
+
+    // Mid and near fireflies (in front of treeline)
+    col += fireflies_layer(p, t, u, 0.16, 0.3, 0.0065) * 0.6 * energy;
+    col += fireflies_layer(p + float2(0.5, 0.3), t, u, 0.26, 0.9, 0.0105) * 0.9 * energy;
+    // firefly light faintly tints silhouettes? keep dark: none
+    return col;
+}

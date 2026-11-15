@@ -1,0 +1,72 @@
+// name: Strokes
+// blurb: Dry-brush colour hanging from the edge of the paper
+// order: 12
+// grain: 0.55
+// colorway: Studio, F3EEE4, 1F4AE0, FF5A2A, 0F7A55, 17150F, light
+// colorway: Sorbet, F6EFE6, FF6F86, FFB02E, 6C4CFF, 1E1618, light
+// colorway: Sage, EFEBDD, 2E6B52, E0A82E, C9432A, 15170F, light
+// colorway: Ink and Blue, F2F2EE, 11182B, 3558FF, 7FB2FF, 0E1116, light
+
+static float strokes_n1(float x, float s) {
+    // smooth 1-D value noise
+    float i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(hash11(i + s * 17.0), hash11(i + 1.0 + s * 17.0), f);
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.6 + 0.8 * u.intensity;
+    float3 paper = u.colorA.rgb;
+    float3 col = paper;
+    float top = 0.5;
+    float aaY = max(fwidth(p.y), 1e-4);
+
+    const int N = 7;
+    for (int i = 0; i < N; i++) {
+        float k = float(i);
+        float sd = hash11(k * 3.7 + 1.3);
+        float sd2 = hash11(k * 5.1 + 7.7);
+        // layout: a cluster drifting slightly, left of centre
+        float x0 = -0.62 + 0.165 * k + (sd - 0.5) * 0.09 + 0.02 * sin(t * 0.021 + k * 1.7);
+        float hw = 0.095 + 0.07 * sd2;
+        float dx = p.x - x0;
+        float wob = 0.006 * sin(p.y * 7.0 + k * 2.0 + t * 0.05);
+        float side = hw - abs(dx + wob) + 0.0018 * (strokes_n1(p.y * 90.0 + k * 13.0, k) - 0.5) * 2.0 + 0.003 * (strokes_n1(p.y * 9.0, k + 4.0) - 0.5);
+        float aaX = max(fwidth(p.x), 1e-4);
+        float sideM = smoothstep(-aaX, aaX * 1.5, side);
+        // brush-edge softness: strokes get a touch of dry edge toward the sides
+        float u1 = dx / hw;                         // -1..1 across stroke
+        // length: base + large undulation + bristle raggedness (1-D noise on x)
+        float baseLen = 0.22 + 0.70 * hash11(k * 9.1 + 2.0);
+        baseLen += 0.04 * sin(t * 0.027 + k * 2.1) * e;
+        float bx = p.x * 150.0 + k * 31.0;
+        float bristle = strokes_n1(bx, k) * 0.6 + strokes_n1(bx * 2.7, k + 3.0) * 0.28
+                      + strokes_n1(bx * 0.22, k + 5.0) * 0.5;
+        float rag = (0.06 + 0.11 * sd2) * (0.8 + 0.2 * e);
+        float yEnd = top - baseLen - rag * bristle;     // bottom of this bristle
+        float cov = (p.y - yEnd);
+        float edge = smoothstep(-aaY * 1.2, aaY * 1.2, cov);
+        // dry-brush fade: paper shows through increasingly toward the tip
+        float dry = smoothstep(0.0, 0.09 + 0.03 * sd2, cov);
+        float striate = strokes_n1(bx * 1.6, k + 9.0);
+        float alpha = edge * sideM * mix(0.70 + 0.3 * striate, 1.0, dry);
+        // upper end of the stroke is full
+        // colour: base hue with gradient and fine striation
+        float3 sc;
+        float m = saturate(0.5 + 0.5 * u1 * 0.6 + (p.y - yEnd) * 0.4);
+        int ci = i % 3;
+        float3 h0 = ci == 0 ? u.colorB.rgb : (ci == 1 ? u.colorC.rgb : u.colorD.rgb);
+        float3 h1 = ci == 0 ? u.colorC.rgb : (ci == 1 ? u.colorD.rgb : u.colorB.rgb);
+        sc = mix(h0, h1, 0.16 * smoothstep(0.0, 1.0, (top - p.y) * 1.1 + sd2 * 0.3 - 0.1));
+        float st2 = strokes_n1(p.x * 260.0 + k * 11.0, k + 2.0);
+        sc *= 0.86 + 0.26 * st2;
+        sc *= 0.95 + 0.10 * (1.0 - abs(u1));
+        // overlap: pigments multiply a little where strokes meet
+        float3 mult = col / max(paper, float3(0.05));
+        float3 blended = sc * mix(float3(1.0), mult, 0.45);
+        col = mix(col, blended, saturate(alpha * 0.97));
+    }
+    // faint warm shadow gradient on the paper near the top
+    col *= 1.0 - 0.04 * smoothstep(0.1, 0.55, p.y) * 0.0;
+    return col;
+}

@@ -1,0 +1,51 @@
+// name: Nebula
+// blurb: Slow drifting gas clouds and parallax stars in deep space
+// palette: midnight
+// order: 2
+
+static float nebulaStars(float2 p, float scale, float t, float seed, float thresh) {
+    float2 sp = p * scale + seed * 40.0;
+    float2 cell = floor(sp);
+    float2 rnd = hash22(cell);
+    float2 f = fract(sp) - 0.2 - rnd * 0.6;
+    float r = hash21(cell + 3.1);
+    float size = mix(0.05, 0.13, r * r);
+    float s = smoothstep(size, 0.0, length(f));
+    s *= step(thresh, hash21(cell + 9.7));
+    s *= 0.6 + 0.4 * sin(t * (0.6 + rnd.x * 1.6) + rnd.y * TAU);
+    return s;
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float energy = 0.6 + u.intensity * 0.8;
+    float3 col = mix(u.colorA.rgb * 1.3, u.colorA.rgb * 0.5, uv.y);
+
+    float2 q0 = p * 1.3 + float2(u.seed * 20.0, 0.0);
+    float2 drift = float2(t * 0.006, -t * 0.003);
+    float2 q;
+    q.x = fbm(q0 + drift);
+    q.y = fbm(q0 + float2(5.2, 1.3) - drift);
+    float2 r;
+    r.x = fbm(q0 + 3.0 * q + float2(1.7, 9.2) + t * 0.010);
+    r.y = fbm(q0 + 3.0 * q + float2(8.3, 2.8) - t * 0.008);
+    float f = fbm(q0 * 0.9 + 3.2 * r);
+
+    float dens = smoothstep(0.30, 0.85, f);
+    float body = smoothstep(0.35, 0.8, q.x);
+    float3 gas = mix(u.colorB.rgb, u.colorC.rgb, saturate(r.x * 1.6 - 0.2));
+    gas = mix(gas, u.colorD.rgb, saturate((f - 0.62) * 2.5) * 0.7);
+    float3 neb = gas * (dens * 0.9 + 0.1 * body) * energy * 0.75;
+    // darker dust lanes
+    float dust = smoothstep(0.35, 0.7, r.y);
+    neb *= 1.0 - 0.45 * dust;
+    col += neb;
+
+    // Stars: three layers with parallax drift
+    float3 sc = float3(1.0);
+    float st = 0.0;
+    st += nebulaStars(p + float2(t * 0.004, t * 0.0015), 28.0, t, u.seed, 0.80) * 0.55;
+    st += nebulaStars(p + float2(t * 0.009, t * 0.003) + 7.0, 16.0, t, u.seed + 1.0, 0.82) * 0.8;
+    st += nebulaStars(p + float2(t * 0.018, t * 0.006) + 13.0, 8.0, t, u.seed + 2.0, 0.88) * 1.0;
+    col += mix(sc, u.colorD.rgb, 0.25) * st * (1.0 - 0.6 * dens);
+    return col;
+}

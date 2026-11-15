@@ -1,0 +1,59 @@
+// name: Swirl
+// blurb: A slow vortex of thick, liquid paint
+// order: 11
+// grain: 0.6
+// colorway: Cobalt Ember, 05281C, 1B3FD9, FF5A1F, FFD9A0, F6F1E8, dark
+// colorway: Magenta Night, 14031E, 5B2BE0, FF3D8B, FFC2A6, FFF3EC, dark
+// colorway: Lagoon, 031418, 0E6E7A, F2A33A, FFF1D0, F7F4EA, dark
+// colorway: Oxblood, 0A0A0C, 7A1020, E5322B, FFD9C8, FFF4EE, dark
+
+static float swirl_phase(float2 q, float t) {
+    float r = length(q) + 1e-4;
+    float a = atan2(q.y, q.x);
+    float breathe = 0.5 + 0.5 * sin(t * 0.031);
+    return 3.0 * a + (3.0 + 0.5 * breathe) * log(r + 0.10) - t * 0.028;
+}
+
+static float3 swirl_band(float ph, Uniforms u) {
+    float f = fract(ph / TAU);
+    float m = abs(f * 2.0 - 1.0);
+    m = pow(smoothstep(0.10, 1.0, m), 2.0);
+    return palette(0.90 * m, u);
+}
+
+static float3 scene(float2 uv, float2 p, float t, Uniforms u) {
+    float e = 0.7 + 0.6 * u.intensity;
+    float2 c = float2(-0.16 + 0.04 * sin(t * 0.017 + u.seed * 6.0), 0.05 + 0.03 * cos(t * 0.013));
+    float2 q = p - c;
+    float tt = t * 0.011;
+    float2 w = float2(fbm(q * 1.2 + float2(tt, 3.1 + u.seed * 9.0)),
+                      fbm(q * 1.2 + float2(9.7 - tt, 1.3))) - 0.5;
+    q += w * 0.28 * e * smoothstep(0.04, 0.45, length(q));
+    // mild shear: stretch the far field so bands feel pulled
+    q += 0.06 * float2(sin(q.y * 2.2 + t * 0.02), cos(q.x * 1.8 - t * 0.017)) * e;
+
+    float ph = swirl_phase(q, t);
+    float3 col = swirl_band(ph, u);
+
+    // volume: height field from the band phase, lit from upper left
+    float eps = 0.006;
+    float h0 = 0.5 - 0.5 * cos(ph);
+    float hx = 0.5 - 0.5 * cos(swirl_phase(q + float2(eps, 0.0), t));
+    float hy = 0.5 - 0.5 * cos(swirl_phase(q + float2(0.0, eps), t));
+    float2 g = float2(hx - h0, hy - h0) / eps * 0.075;
+    float3 n = normalize(float3(-g, 1.0));
+    float3 L = normalize(float3(-0.5, 0.6, 0.65));
+    float lit = dot(n, L);
+    col *= 0.60 + 0.60 * lit;
+    float spec = pow(saturate(dot(reflect(-L, n), float3(0, 0, 1))), 18.0);
+    col += u.colorD.rgb * spec * 0.30;
+    // soft sheen across band crests
+    col = mix(col, col * 1.25 + u.colorD.rgb * 0.06, smoothstep(0.55, 1.0, h0) * 0.12);
+
+    // the eye of the vortex falls into the deep tone
+    float r = length(p - c);
+    col = mix(u.colorA.rgb, col, smoothstep(0.02, 0.26, r));
+    // gentle falloff to the frame edge
+    col = mix(col, u.colorA.rgb, smoothstep(0.55, 1.15, length(p - c * 0.3)) * 0.55);
+    return col;
+}
