@@ -77,7 +77,10 @@ final class Settings {
 
     func reset() {
         for key in Settings.factory.keys { defaults.removeObject(forKey: key) }
-        for t in ThemeLibrary.all { defaults.removeObject(forKey: "colorway." + t.id) }
+        for t in ThemeLibrary.all {
+            defaults.removeObject(forKey: "colorway." + t.id)
+            defaults.removeObject(forKey: "layout." + t.id)
+        }
         defaults.synchronize()
         NotificationCenter.default.post(name: Settings.didChange, object: self)
     }
@@ -105,6 +108,12 @@ final class Settings {
     /// Index of the colourway chosen for a theme.
     func colorway(for themeID: String) -> Int { defaults.integer(forKey: "colorway." + themeID) }
     func setColorway(_ index: Int, for themeID: String) { put(index, "colorway." + themeID) }
+    /// Clock style chosen for a theme; nil = the theme's own.
+    func layoutOverride(for themeID: String) -> Theme.Layout? {
+        defaults.string(forKey: "layout." + themeID).flatMap { Theme.Layout(rawValue: $0) }
+    }
+    func setLayoutOverride(_ layout: Theme.Layout?, for themeID: String) { put(layout?.rawValue, "layout." + themeID) }
+    func layout(for theme: Theme) -> Theme.Layout { layoutOverride(for: theme.id) ?? theme.layout }
 
     // MARK: Picture
 

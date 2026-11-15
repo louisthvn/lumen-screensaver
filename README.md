@@ -48,11 +48,11 @@ panel.
 | Mercury | Liquid metal | Two glass tiles |
 | Contours | Fine contour lines on black | Bold numerals on a glass panel |
 
-Every theme has three or four colourways.
+Every theme has three or four colourways, and you can give any theme a different clock style.
 
 ## Settings
 
-- **Theme** — colourway; stay on one theme, cycle or shuffle, and how often; which themes take part
+- **Theme** — colourway; clock style (any of the ten clock layouts on any theme); stay on one theme, cycle or shuffle, and how often; which themes take part
 - **Clock** — 12/24-hour, seconds, date and place labels, size, regular or clear glass
 - **Burn-in protection** — Off, Standard or Strong (see below)
 - **Picture** — speed, energy, grain, brightness, dim at night, quality, 30/60 fps
@@ -78,6 +78,7 @@ while. No screen saver removes wear entirely.
 | --- | --- |
 | `←` `→` | Previous / next theme |
 | `C` | Next colourway |
+| `S` | Next clock style for this theme |
 | `F` | Full screen |
 | `⌘,` | Settings |
 

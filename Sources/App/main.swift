@@ -30,6 +30,7 @@ struct ControlBar: View {
                     .glassEffect(.regular, in: .capsule)
                 icon("chevron.right", "next", help: "Next theme (→)")
                 icon("paintpalette", "colorway", help: "Next colourway (C)")
+                icon("textformat.123", "style", help: "Next clock style (S)")
                 icon("slider.horizontal.3", "settings", help: "Settings (⌘,)")
                 icon("arrow.up.left.and.arrow.down.right", "fullscreen", help: "Full screen (F)")
                 Button { act("install") } label: {
@@ -96,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             switch e.charactersIgnoringModifiers?.lowercased() {
             case "c": self.perform("colorway"); return nil
+            case "s": self.perform("style"); return nil
             case "f": self.perform("fullscreen"); return nil
             default: return e
             }
@@ -132,6 +134,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "colorway":
             guard let t = lumen.currentTheme, let n = t.artwork?.colorways.count, n > 1 else { return }
             settings.setColorway((settings.colorway(for: t.id) + 1) % n, for: t.id)
+        case "style":
+            guard let t = lumen.currentTheme else { return }
+            let all = Theme.Layout.allCases
+            let cur = settings.layout(for: t)
+            let next = all[((all.firstIndex(of: cur) ?? 0) + 1) % all.count]
+            settings.setLayoutOverride(next == t.layout ? nil : next, for: t.id)
         case "settings":
             if settingsController == nil { settingsController = SettingsWindowController(settings: settings, asSheet: false) }
             settingsController?.show()
@@ -179,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         view.addItem(item("Next Theme", "next", "]"))
         view.addItem(item("Previous Theme", "prev", "["))
         view.addItem(item("Next Colourway", "colorway", "k"))
+        view.addItem(item("Next Clock Style", "style", "l"))
         view.addItem(.separator())
         view.addItem(item("Toggle Full Screen", "fullscreen", "f", [.command, .control]))
         let viewItem = NSMenuItem(); viewItem.submenu = view; main.addItem(viewItem)

@@ -91,6 +91,7 @@ final class LumenView: NSView {
 
         var st = OverlayState()
         st.theme = theme
+        st.layout = settings.layout(for: theme)
         st.ink = Color(.sRGB, red: Double(way.ink.x), green: Double(way.ink.y), blue: Double(way.ink.z))
         st.dark = way.dark
         st.use24h = settings.use24h

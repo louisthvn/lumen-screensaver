@@ -134,6 +134,13 @@ struct SettingsView: View {
                                 ForEach(Array(ways.enumerated()), id: \.offset) { i, w in Text(w.name).tag(i) }
                             }
                         }
+                        Picker("Clock style", selection: Binding(
+                            get: { s.layoutOverride(for: theme.id)?.rawValue ?? "" },
+                            set: { s.setLayoutOverride(Theme.Layout(rawValue: $0), for: theme.id) })) {
+                            Text("Default (\(theme.layout.title))").tag("")
+                            Divider()
+                            ForEach(Theme.Layout.allCases) { Text($0.title).tag($0.rawValue) }
+                        }
                         Picker("Rotation", selection: store.bind({ $0.rotation }, { $0.rotation = $1 })) {
                             ForEach(Settings.Rotation.allCases) { Text($0.title).tag($0) }
                         }

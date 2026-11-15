@@ -3,6 +3,7 @@ import SwiftUI
 /// Everything a layout needs to typeset the clock.
 struct OverlayState: Equatable {
     var theme: Theme = ThemeLibrary.all[0]
+    var layout: Theme.Layout = .panelThin
     var ink: Color = .white
     var dark = true
     var use24h = true
@@ -111,10 +112,10 @@ struct ThemeOverlay: View {
                     .frame(width: geo.size.width, height: geo.size.height)
                     .animation(.linear(duration: 1), value: m.dx)
                     .animation(.linear(duration: 1), value: m.scale)
-                    .id(s.theme.id)
+                    .id(s.theme.id + s.layout.rawValue)
                     .transition(.opacity)
             }
-            .animation(.easeInOut(duration: 0.9), value: model.state.theme.id)
+            .animation(.easeInOut(duration: 0.9), value: model.state.theme.id + model.state.layout.rawValue)
         }
         .environment(\.colorScheme, model.state.dark ? .dark : .light)
         .allowsHitTesting(false)
@@ -166,7 +167,7 @@ private struct Composition: View {
     }
 
     var body: some View {
-        switch s.theme.layout {
+        switch s.layout {
         case .panelThin: panelThin
         case .panelBold: panelBold
         case .sentence: sentence
